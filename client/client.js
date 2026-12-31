@@ -1,4 +1,4 @@
-var registerBpmnJSPlugin = require('camunda-modeler-plugin-helpers').registerBpmnJSPlugin;
+import { registerClientExtension } from 'camunda-modeler-plugin-helpers';
+import RenameTechnicalIDs from './RenameTechnicalIDs';
 
-var RenameTechnicalIDsPlugin = require('./RenameTechnicalIDsPlugin');
-registerBpmnJSPlugin(RenameTechnicalIDsPlugin);
+registerClientExtension(RenameTechnicalIDs);

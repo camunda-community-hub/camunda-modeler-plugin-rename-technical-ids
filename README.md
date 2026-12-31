@@ -1,6 +1,6 @@
-[![Community Extension](https://img.shields.io/badge/Community%20Extension-An%20open%20source%20community%20maintained%20project-FF4700)](https://github.com/camunda-community-hub/community) [![Lifecycle: Unmaintained](https://img.shields.io/badge/Lifecycle-Unmaintained-lightgrey)](https://github.com/Camunda-Community-Hub/community/blob/main/extension-lifecycle.md#Unmaintained-) [![Lifecycle: Maintained Wanted](https://img.shields.io/badge/Lifecycle-Needs%20Maintainer%20-ff69b4)](https://github.com/Camunda-Community-Hub/community/blob/main/extension-lifecycle.md#Unmaintained-)
-
 # Camunda Modeler - Rename Technical IDs
+
+[![Compatible with Camunda Modeler version 5.55](https://img.shields.io/badge/Camunda%20Modeler-5.55+-blue.svg)](https://github.com/camunda/camunda-modeler) [![Plugin Type](https://img.shields.io/badge/Plugin_Type-React_Plugin-orange.svg)](#)
 
 *Have a large BPMN process and want to automate it? Are you annoyed about editing all technical IDs manually?*
 
@@ -13,33 +13,47 @@ e.g.:
 
 The generated IDs suite to our best practice.
 
-Usage:
-1. generate the technical IDs
-2. rename the IDs by clicking the button.
-3. IDs that will replace the exisiting ones are highlighted with a yellow background.
-4. If the name starts with a number (it is an invalid QName), the ID will start with a `N`: Time event with 10 Days will become `N10DaysEvent`
-
-## Example
-
 ![Screenshot 1](screenshot1.png)
 
-Put this directory into the `plugins` directory of the Camunda Modeler and you're ready to go.
-First click on the "Generate IDs" button and check if all IDs are fine. Then click on Rename IDs and save your BPMN file.
+## How to use
 
-If you're interested in how to create your own plugins see the [documentation](https://github.com/camunda/camunda-modeler/tree/547-plugins/docs/plugins) and this [example](https://github.com/camunda/camunda-modeler-plugin-example).
+1. Download and copy this repository into the `plugins` directory of the Camunda Modeler
+2. Start the Camunda Modeler
+3. Open an existing BPMN process or create a new one
+4. Open overlay and rename all IDs at once
+5. If the name starts with a number (it is an invalid QName), the ID will start with a `N`: Time event with 10 Days will become `N10DaysEvent`
 
-## How to build and run
+Refer to the [plugins documentation](https://github.com/camunda/camunda-modeler/tree/master/docs/plugins#plugging-into-the-camunda-modeler) to get detailed information on how to create and integrate Camunda Modeler plugins.
 
-1) Get all dependencies
-```
-npm install
-```
-2) Option A: Create a new `client-bundle.js` artifact
-```
-npm run client
+## Development Setup
+
+Firstly, clone this repository to your machine
+```bash
+$ git clone https://github.com/camunda-community-hub/camunda-modeler-plugin-rename-technical-ids.git
+$ cd camunda-modeler-plugin-rename-technical-ids
 ```
 
-2) Option B: Create `client-bundle.js` in the background while you work
+Install all dependencies
+
+```bash
+$ npm install
 ```
-npm run auto-build
+
+To work properly inside the Camunda Modeler, this plugin needs to be bundled.
+
+```bash
+$ npm run all
 ```
+
+## Compatibility Notice
+
+This plugin is currently compatible with Camunda Modeler 5.55 and newer versions.
+
+## Resources
+
+* [Camunda Modeler plugins documentation](https://docs.camunda.io/docs/components/modeler/desktop-modeler/plugins/)
+
+## License
+
+MIT
+

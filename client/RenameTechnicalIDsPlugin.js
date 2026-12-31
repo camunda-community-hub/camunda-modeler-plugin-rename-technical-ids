@@ -1,181 +1,50 @@
 'use strict';
 
-var removeDiacritics = require('diacritics').remove;
-var domify = require('min-dom/lib/domify'),
-    domEvent = require('min-dom/lib/event'),
-    domClasses = require('min-dom/lib/classes'),
-    domQuery = require('min-dom/lib/query'),
-    clear = require('min-dom/lib/clear');
+const removeDiacritics = require('diacritics').remove;
 
-function RenameTechnicalIDsPlugin(elementRegistry, editorActions, canvas, modeling) {
-  this._elementRegistry = elementRegistry;
-  this._modeling = modeling;
+function technicalId(name, type) {
+  name = removeDiacritics(name)
+    .replace(/[^\w\s]/gi, '')
+    .replace(/(?:^\w|[A-Z]|\b\w|\s+)/g, function(match, index) {
+      if (+match === 0) return '';
+      return index === 0 ? match.toLowerCase() : match.toUpperCase();
+    });
+  name = name.charAt(0).toUpperCase() + name.slice(1);
+  if (!isNaN(name.charAt(0))) name = 'N' + name;
 
-  var self = this;
-
-  this.state = {
-    open: false
-  };
-
-  editorActions.register({
-    generateIDs: function() {
-      self.generateAndShow();
-    }
-  });
-
-  this.addRenameIDsContainer(canvas.getContainer().parentNode);
+  if (type === 'bpmn:Process') {
+    return name + 'Process';
+  } else if (type === 'bpmn:IntermediateCatchEvent' || type === 'bpmn:IntermediateThrowEvent') {
+    return name + 'Event';
+  } else if ([ 'bpmn:UserTask', 'bpmn:ServiceTask', 'bpmn:ReceiveTask', 'bpmn:SendTask',
+    'bpmn:ManualTask', 'bpmn:BusinessRuleTask', 'bpmn:ScriptTask' ].includes(type)) {
+    return name + 'Task';
+  } else if ([ 'bpmn:ExclusiveGateway', 'bpmn:ParallelGateway', 'bpmn:ComplexGateway',
+    'bpmn:EventBasedGateway' ].includes(type)) {
+    return name + 'Gateway';
+  }
+  return name + type.replace('bpmn:', '');
 }
 
+function generate(registry, ids) {
+  const reserved = new Set();
+  const result = [];
 
-RenameTechnicalIDsPlugin.prototype.generateAndShow = function() {
-  if (!this.state.open) {
-    this.toggle();
-  }
-  this.generateIDs();
-  this.showIDs();
-};
+  registry.getAll().forEach(function(element) {
+    const bo = element.businessObject;
+    if (element.type === 'label' || !bo || !bo.name) return;
 
-RenameTechnicalIDsPlugin.prototype.addRenameIDsContainer = function(container) {
-  var self = this;
-  var markup = '<div class="djs-popup djs-rename-technical-ids"> \
-    <div class="djs-rename-technical-ids-container"> \
-      <button class="generate-ids">Generate IDs</button> \
-      <button class="rename-ids">Rename IDs</button> \
-      <ul class="id-list"></ul> \
-    </div> \
-    <div class="djs-rename-technical-ids-toggle">ID Renaming</div> \
-    </div>';
-  this.element = domify(markup);
-
-  container.appendChild(this.element);
-
-  domEvent.bind(domQuery('.djs-rename-technical-ids-toggle', this.element), 'click', function(event) {
-    self.toggle();
-  });
-  domEvent.bind(domQuery('.generate-ids', this.element), 'click', function(event) {
-    self.generateIDs();
-    self.showIDs();
-  });
-  domEvent.bind(domQuery('.rename-ids', this.element), 'click', function(event) {
-    self.retry = 0;
-    self.renameIDs();
-  });
-};
-
-RenameTechnicalIDsPlugin.prototype.toggle = function() {
-  if (this.state.open) {
-    domClasses(this.element).remove('open')
-
-    this.state.open = false;
-  } else {
-    domClasses(this.element).add('open')
-
-    this.state.open = true;
-  }
-};
-
-RenameTechnicalIDsPlugin.prototype.generateIDs = function() {
-  var self = this;
-  var elements = this._elementRegistry._elements;
-  this.technicalIds = {};
-  Object.keys(elements).forEach(function(key) {
-    if ( elements[key].type != 'label' ) {
-      var businessObject = elements[key].element.businessObject;
-      if (businessObject != null && businessObject.name) {
-        var technicalId = self._getTechnicalID(businessObject.name, businessObject.$type);
-        self.technicalIds[businessObject.id] = technicalId;
-      }
+    const base = technicalId(bo.name, bo.$type);
+    let candidate = base;
+    let suffix = 0;
+    while (reserved.has(candidate) ||
+      (candidate !== bo.id && (registry.get(candidate) || (ids && ids.assigned(candidate))))) {
+      candidate = base + (++suffix);
     }
+    reserved.add(candidate);
+    result.push({ element: element, oldId: bo.id, newId: candidate });
   });
-  this._verifyDuplicateIds();
-};
+  return result;
+}
 
-RenameTechnicalIDsPlugin.prototype._verifyDuplicateIds = function() {
-  var self = this;
-  var values = {};
-  Object.keys(this.technicalIds).forEach(function(technicalId) {
-    var newTechnicalId = self.technicalIds[technicalId];
-    if (values[newTechnicalId] != null) {
-      values[newTechnicalId] = values[newTechnicalId] + 1;
-      self.technicalIds[technicalId] = self.technicalIds[technicalId] + values[newTechnicalId];
-    } else {
-      values[newTechnicalId] = 0;
-    }
-  });
-};
-
-RenameTechnicalIDsPlugin.prototype.showIDs = function() {
-  var self = this;
-  var idList = domQuery('.id-list',this.element);
-  clear(idList);
-
-  if (this.technicalIds != null) {
-    Object.keys(this.technicalIds).forEach(function(technicalId) {
-      if (technicalId == self.technicalIds[technicalId]) {
-        idList.append(domify('<li>' + technicalId + ' --> ' + self.technicalIds[technicalId] + '</li>'));
-      } else {
-        idList.append(domify('<li>' + technicalId + ' --> <span  style="background-color:#ffbc00">' + self.technicalIds[technicalId] + '</span></li>'));
-      }
-    });
-  }
-};
-
-RenameTechnicalIDsPlugin.prototype.renameIDs = function() {
-  var self = this;
-
-  Object.keys(this.technicalIds).forEach(function(technicalId) {
-    if (technicalId != self.technicalIds[technicalId] && self._elementRegistry.get(self.technicalIds[technicalId]) != null) {
-      self.retry = self.retry + 1;
-    } else {
-      var element = self._elementRegistry.get(technicalId);
-      var properties = {
-        id: self.technicalIds[technicalId]
-      };
-      self._modeling.updateProperties(element, properties);
-    }
-  });
-
-  if (self.retry>0 && self.retry<100) {
-    this.renameIDs();
-  }
-};
-
-RenameTechnicalIDsPlugin.prototype._getTechnicalID = function(name, type) {
-  var name = removeDiacritics(name); // remove diacritics
-  name = name.replace(/[^\w\s]/gi, ''); // now replace special characters
-  name = this._getCamelCase(name);; // get camelcase
-  
-  if ( !isNaN(name.charAt(0)) ) { // mask leading numbers
-     name = 'N' + name;
-  }
-  
-  if ( type === 'bpmn:Process' ) {
-    return name + 'Process';
-  } else if ( type === 'bpmn:IntermediateCatchEvent' || type === 'bpmn:IntermediateThrowEvent' ) {
-    return name + 'Event';
-  } else if ( type === 'bpmn:UserTask' || type === 'bpmn:ServiceTask' || type === 'bpmn:ReceiveTask' || type === 'bpmn:SendTask' 
-                || type === 'bpmn:ManualTask' || type === 'bpmn:BusinessRuleTask' || type === 'bpmn:ScriptTask' ) {
-    return name + 'Task';
-  } else if ( type === 'bpmn:ExclusiveGateway' || type === 'bpmn:ParallelGateway' || type === 'bpmn:ComplexGateway' 
-                || type === 'bpmn:EventBasedGateway' ) {
-    return name + 'Gateway';
-  } else {
-    return name + type.replace('bpmn:','');
-  }
-};
-
-RenameTechnicalIDsPlugin.prototype._getCamelCase = function(str) {
-  var camelCase = str.replace(/(?:^\w|[A-Z]|\b\w|\s+)/g, function(match, index) {
-    if (+match === 0) return ""; // or if (/\s+/.test(match)) for white spaces
-    return index == 0 ? match.toLowerCase() : match.toUpperCase();
-  });
-  return camelCase.charAt(0).toUpperCase() + camelCase.slice(1);
-};
-
-
-RenameTechnicalIDsPlugin.$inject = [ 'elementRegistry', 'editorActions', 'canvas', 'modeling' ];
-
-module.exports = {
-    __init__: ['renameTechnicalIDsPlugin'],
-    renameTechnicalIDsPlugin: ['type', RenameTechnicalIDsPlugin]
-};
+module.exports = { generate, technicalId };
